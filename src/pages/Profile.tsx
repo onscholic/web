@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import Navbar from '../components/Navbar';
 import api from '../lib/api';
-import { ArrowLeft, Settings, FileText, Bookmark as BookmarkIcon, Lock } from 'lucide-react';
+import { ArrowLeft, Settings, FileText, Bookmark as BookmarkIcon, Lock, Trash2 } from 'lucide-react';
 import AnnotationCard from '../components/AnnotationCard';
 import type { Annotation, User as BaseUser, Comment } from '../components/AnnotationCard';
 import FollowersModal from '../components/FollowersModal';
@@ -190,6 +190,7 @@ const Profile: React.FC = () => {
   const [documentsFetchingMore, setDocumentsFetchingMore] = useState(false);
   const [documentsHasMore, setDocumentsHasMore] = useState(false);
   const [documentsOffset, setDocumentsOffset] = useState(0);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<number | null>(null);
   const DOCUMENTS_LIMIT = 12;
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
@@ -395,6 +396,22 @@ const Profile: React.FC = () => {
       })
       .catch(() => toast.error('Failed to load more documents'))
       .finally(() => setDocumentsFetchingMore(false));
+  };
+
+  const deleteDocument = async (documentRecord: UploadedDocument) => {
+    if (!isOwnProfile || deletingDocumentId !== null) return;
+    if (!window.confirm(`Delete “${documentRecord.title}”? You can upload it again later.`)) return;
+    setDeletingDocumentId(documentRecord.id);
+    try {
+      await api.delete(`/documents/${documentRecord.id}`);
+      setDocuments(prev => prev.filter(doc => doc.id !== documentRecord.id));
+      setDocumentsOffset(prev => Math.max(0, prev - 1));
+      toast.success('Document deleted. You can upload it again.');
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to delete document');
+    } finally {
+      setDeletingDocumentId(null);
+    }
   };
 
   const loadMoreBookmarks = () => {
@@ -915,6 +932,19 @@ const Profile: React.FC = () => {
                           >
                             Read PDF →
                           </a>
+                          {isOwnProfile && (
+                            <button
+                              type="button"
+                              aria-label={`Delete ${documentRecord.title}`}
+                              title="Delete document"
+                              disabled={deletingDocumentId === documentRecord.id}
+                              onClick={(e) => { e.stopPropagation(); deleteDocument(documentRecord); }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 0, background: 'transparent', color: 'var(--text-faint)', fontSize: 11, fontWeight: 500, cursor: deletingDocumentId === documentRecord.id ? 'wait' : 'pointer', fontFamily: 'inherit', padding: 0, opacity: deletingDocumentId === documentRecord.id ? 0.55 : 1 }}
+                            >
+                              <Trash2 style={{ width: 13, height: 13 }} />
+                              {deletingDocumentId === documentRecord.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
